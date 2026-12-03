@@ -1,0 +1,11 @@
+# Signing key - never commit
+debug.keystore
+
+# Build outputs
+*.apk
+*.idsig
+build-manual/
+tests/build/
+
+# Preview images
+preview-*.png

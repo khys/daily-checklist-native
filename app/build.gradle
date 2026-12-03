@@ -1,0 +1,12 @@
+plugins { id "com.android.application" }
+android {
+    namespace "jp.muse.dailychecklist"
+    compileSdk 34
+    defaultConfig {
+        applicationId "jp.muse.dailychecklist"
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName "1.2"
+    }
+}
