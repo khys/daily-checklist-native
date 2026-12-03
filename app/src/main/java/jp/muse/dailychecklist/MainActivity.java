@@ -19,7 +19,6 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
@@ -279,6 +278,7 @@ public class MainActivity extends Activity {
         GradientDrawable bd = new GradientDrawable();
         bd.setColor(Color.rgb(255, 143, 0)); bd.setCornerRadius(dp(14));
         banner.setBackground(bd); banner.setVisibility(View.GONE);
+        flatten(banner);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.setMargins(dp(12), dp(8), dp(12), 0);
@@ -291,10 +291,52 @@ public class MainActivity extends Activity {
         scroll.addView(contentBox);
         root.addView(scroll, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // version footer (v1.4): always visible at the very bottom of the
+        // screen so the installed version can be read off a screenshot.
+        TextView versionFooter = new TextView(this);
+        versionFooter.setText("DailyChecklist v1.4");
+        versionFooter.setTextSize(11);
+        versionFooter.setTextColor(TEXT_MUTED);
+        versionFooter.setGravity(Gravity.CENTER);
+        versionFooter.setPadding(0, dp(6), 0, dp(8));
+        root.addView(versionFooter);
         setContentView(root);
     }
 
     // ---------- styling helpers (framework APIs only) ----------
+    /** Kills every shadow source on a view (v1.3 root-cause fix).
+     *  The app theme is android:Theme.Material.Light, whose button style
+     *  (Widget.Material.Button) installs a StateListAnimator
+     *  (@anim/button_state_list_anim_material) that animates a plain
+     *  Button instance to elevation = @dimen/button_elevation_material
+     *  (2dp) in its enabled base state — regardless of any custom background
+     *  and regardless of the app never calling setElevation. That is why the
+     *  v1.2 "remove all setElevation" pass changed nothing: there was nothing
+     *  of the app's own left to remove; the elevation comes from the theme.
+     *  The shadow is then drawn from the background drawable's outline, so it
+     *  hugs the rounded pill/card edges. Nulling the animator and zeroing
+     *  elevation/translationZ is the only reliable way to get a truly flat
+     *  bordered look. Applied to every control and bordered container.
+     *
+     *  v1.4: even with flatten() applied to every Button factory, a soft
+     *  shadow crescent still appeared along the bottom/right edges of
+     *  ENABLED pill buttons on the user's Nothing Phone (2a), while
+     *  disabled chips stayed flat. Rather than keep fighting the Button
+     *  class (whose theme style, state list animators and vendor overlays
+     *  can reintroduce elevation in device-specific ways), v1.4 removes
+     *  android.widget.Button from the app's UI entirely: every tappable
+     *  pill/chip is now a plain clickable TextView (see btn / smallBtn /
+     *  tabChip below). A TextView has no Button theme style, no default
+     *  elevation and no StateListAnimator, so there is no shadow source
+     *  left to suppress. flatten() is still applied everywhere as
+     *  belt-and-braces. */
+    private static void flatten(View v) {
+        v.setStateListAnimator(null);
+        v.setElevation(0f);
+        v.setTranslationZ(0f);
+    }
+
     private GradientDrawable roundRect(int color, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color); g.setCornerRadius(dp((int) radiusDp));
@@ -315,10 +357,19 @@ public class MainActivity extends Activity {
         return new RippleDrawable(ColorStateList.valueOf(ripple), g, null);
     }
 
-    private Button btn(String text, boolean primary) {
-        Button b = new Button(this);
+    /** Tappable pill control. Deliberately a TextView, NOT a Button (v1.4):
+     *  a TextView carries no Widget.Material.Button theme style, no default
+     *  elevation and no StateListAnimator, so the soft drop-shadow crescent
+     *  that kept appearing on enabled Buttons cannot occur at all.
+     *  Click handling is identical (setOnClickListener makes it clickable);
+     *  setEnabled(false) still blocks clicks, and callers apply the same
+     *  muted alpha treatment for the disabled look as before. */
+    private TextView btn(String text, boolean primary) {
+        TextView b = new TextView(this);
+        flatten(b);
         b.setText(text); b.setTextSize(14);
         b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
         b.setMinWidth(0); b.setMinHeight(dp(46));
         b.setPadding(dp(20), dp(10), dp(20), dp(10));
         if (primary) {
@@ -332,12 +383,15 @@ public class MainActivity extends Activity {
     }
 
     /** Compact pill chip used for the second-line task controls — fixed small size,
-     *  so it can never steal width from the task title. */
-    private Button smallBtn(String text) { return smallBtn(text, false); }
-    private Button smallBtn(String text, boolean danger) {
-        Button b = new Button(this);
+     *  so it can never steal width from the task title. TextView-based (v1.4),
+     *  see btn() for why. */
+    private TextView smallBtn(String text) { return smallBtn(text, false); }
+    private TextView smallBtn(String text, boolean danger) {
+        TextView b = new TextView(this);
+        flatten(b);
         b.setText(text); b.setTextSize(13);
         b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
         b.setMinWidth(0); b.setMinHeight(0);
         b.setPadding(dp(14), dp(7), dp(14), dp(7));
         b.setTextColor(danger ? DANGER : Color.rgb(55, 71, 79));
@@ -345,10 +399,13 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private Button tabChip(String text, boolean selected) {
-        Button b = new Button(this);
+    /** List tab chip. TextView-based (v1.4), see btn() for why. */
+    private TextView tabChip(String text, boolean selected) {
+        TextView b = new TextView(this);
+        flatten(b);
         b.setText(text); b.setTextSize(14);
         b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
         b.setMinWidth(0); b.setMinHeight(dp(40));
         b.setPadding(dp(18), dp(8), dp(18), dp(8));
         if (selected) {
@@ -380,17 +437,17 @@ public class MainActivity extends Activity {
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         for (CheckList l : lists) {
-            Button tb = tabChip(l.name, l.id.equals(cur.id));
+            TextView tb = tabChip(l.name, l.id.equals(cur.id));
             tb.setOnClickListener(v -> { currentId = l.id; settingsOpen = false; save(); render(); });
             tabs.addView(tb);
         }
-        Button addList = tabChip("＋ リスト追加", false);
+        TextView addList = tabChip("＋ リスト追加", false);
         addList.setOnClickListener(v -> promptAddList());
         tabs.addView(addList);
         hscroll.setHorizontalScrollBarEnabled(false);
         hscroll.addView(tabs);
         tabRow.addView(hscroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button settingsBtn = btn("リストの設定", false);
+        TextView settingsBtn = btn("リストの設定", false);
         settingsBtn.setMinHeight(dp(40));
         settingsBtn.setOnClickListener(v -> { settingsOpen = !settingsOpen; render(); });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -443,7 +500,7 @@ public class MainActivity extends Activity {
         updateCountdown();
 
         if ("manual".equals(cur.mode)) {
-            Button mr = btn("今すぐリセット", true);
+            TextView mr = btn("今すぐリセット", true);
             mr.setOnClickListener(v -> confirmManualReset(cur));
             LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -463,6 +520,7 @@ public class MainActivity extends Activity {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(16), dp(12), dp(16), dp(12));
             card.setBackground(flatCard(20));
+            flatten(card);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.setMargins(0, dp(10), 0, 0);
@@ -494,13 +552,13 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             l2lp.setMargins(0, dp(6), 0, 0);
             line2.setLayoutParams(l2lp);
-            Button up = smallBtn("↑ 上へ"); up.setEnabled(idx > 0); up.setAlpha(idx > 0 ? 1f : 0.35f);
+            TextView up = smallBtn("↑ 上へ"); up.setEnabled(idx > 0); up.setAlpha(idx > 0 ? 1f : 0.35f);
             up.setOnClickListener(v -> { cur.tasks.remove(idx); cur.tasks.add(idx - 1, t); save(); render(); });
-            Button down = smallBtn("↓ 下へ"); down.setEnabled(idx < cur.tasks.size() - 1); down.setAlpha(idx < cur.tasks.size() - 1 ? 1f : 0.35f);
+            TextView down = smallBtn("↓ 下へ"); down.setEnabled(idx < cur.tasks.size() - 1); down.setAlpha(idx < cur.tasks.size() - 1 ? 1f : 0.35f);
             down.setOnClickListener(v -> { cur.tasks.remove(idx); cur.tasks.add(idx + 1, t); save(); render(); });
-            Button edit = smallBtn("編集");
+            TextView edit = smallBtn("編集");
             edit.setOnClickListener(v -> promptRenameTask(cur, t));
-            Button del = smallBtn("削除", true);
+            TextView del = smallBtn("削除", true);
             del.setOnClickListener(v -> confirmDeleteTask(cur, t));
             line2.addView(up);
             LinearLayout.LayoutParams chipGap = new LinearLayout.LayoutParams(
@@ -526,10 +584,11 @@ public class MainActivity extends Activity {
         input.setTextColor(TEXT_DARK);
         GradientDrawable ib = roundRect(Color.WHITE, 14); ib.setStroke(dp(1), BORDER);
         input.setBackground(ib);
+        flatten(input);
         input.setPadding(dp(14), dp(12), dp(14), dp(12));
         input.setMinHeight(dp(48));
         addRow.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button add = btn("追加", true);
+        TextView add = btn("追加", true);
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         addLp.setMargins(dp(10), 0, 0, 0);
@@ -550,9 +609,9 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ilp.setMargins(0, dp(22), 0, 0);
         ioRow.setLayoutParams(ilp);
-        Button exp = btn("エクスポート", false);
+        TextView exp = btn("エクスポート", false);
         exp.setOnClickListener(v -> startExport());
-        Button imp = btn("インポート", false);
+        TextView imp = btn("インポート", false);
         imp.setOnClickListener(v -> startImport());
         ioRow.addView(exp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams impLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -572,6 +631,7 @@ public class MainActivity extends Activity {
         p.setOrientation(LinearLayout.VERTICAL);
         p.setPadding(dp(16), dp(14), dp(16), dp(16));
         p.setBackground(flatCard(20));
+        flatten(p);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.setMargins(0, dp(10), 0, dp(4));
@@ -589,7 +649,7 @@ public class MainActivity extends Activity {
         EditText nameInput = new EditText(this);
         nameInput.setText(cur.name); nameInput.setTextSize(15); nameInput.setSingleLine(true);
         nameRow.addView(nameInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button saveName = smallBtn("名前を保存");
+        TextView saveName = smallBtn("名前を保存");
         saveName.setOnClickListener(v -> {
             String s = nameInput.getText().toString().trim();
             if (s.isEmpty()) { Toast.makeText(this, "リスト名を入力してください", Toast.LENGTH_SHORT).show(); return; }
@@ -603,9 +663,9 @@ public class MainActivity extends Activity {
         int pos = lists.indexOf(cur);
         LinearLayout moveRow = new LinearLayout(this);
         moveRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button left = smallBtn("← 左へ"); left.setEnabled(pos > 0);
+        TextView left = smallBtn("← 左へ"); left.setEnabled(pos > 0);
         left.setOnClickListener(v -> { lists.remove(cur); lists.add(pos - 1, cur); save(); render(); });
-        Button right = smallBtn("右へ →"); right.setEnabled(pos < lists.size() - 1);
+        TextView right = smallBtn("右へ →"); right.setEnabled(pos < lists.size() - 1);
         right.setOnClickListener(v -> { lists.remove(cur); lists.add(pos + 1, cur); save(); render(); });
         moveRow.addView(left); moveRow.addView(right);
         p.addView(moveRow);
@@ -624,7 +684,7 @@ public class MainActivity extends Activity {
         p.addView(rg);
 
         // reset time
-        Button timeBtn = btn("リセット時刻: " + fmtTime(cur.resetMinutes), false);
+        TextView timeBtn = btn("リセット時刻: " + fmtTime(cur.resetMinutes), false);
         timeBtn.setEnabled("auto".equals(cur.mode));
         timeBtn.setOnClickListener(v -> new TimePickerDialog(this,
             (view, h, m) -> { cur.resetMinutes = h * 60 + m; save(); syncKnownPeriods(); render(); },
@@ -632,12 +692,12 @@ public class MainActivity extends Activity {
         p.addView(timeBtn);
 
         if ("manual".equals(cur.mode)) {
-            Button mr = btn("今すぐリセット", true);
+            TextView mr = btn("今すぐリセット", true);
             mr.setOnClickListener(v -> confirmManualReset(cur));
             p.addView(mr);
         }
 
-        Button delList = btn("このリストを削除", false);
+        TextView delList = btn("このリストを削除", false);
         delList.setTextColor(DANGER);
         delList.setOnClickListener(v -> confirmDeleteList(cur));
         p.addView(delList);
